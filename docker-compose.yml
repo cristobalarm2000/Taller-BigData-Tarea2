@@ -1,0 +1,41 @@
+# Infraestructura de almacenamiento del MVP Olist (Fase 3).
+# Las credenciales se leen desde el archivo .env (ver .env.example).
+services:
+  # NoSQL Documental -> reseñas de clientes
+  mongodb:
+    image: mongo:7
+    container_name: olist_mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    restart: unless-stopped
+
+  # Clave-Valor -> clima diario
+  redis:
+    image: redis:7
+    container_name: olist_redis
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
+
+  # Series Temporales -> cotización USD/BRL
+  influxdb:
+    image: influxdb:2.7
+    container_name: olist_influxdb
+    ports:
+      - "8086:8086"
+    volumes:
+      - influx_data:/var/lib/influxdb2
+    environment:
+      DOCKER_INFLUXDB_INIT_MODE: setup
+      DOCKER_INFLUXDB_INIT_USERNAME: ${INFLUXDB_USER}
+      DOCKER_INFLUXDB_INIT_PASSWORD: ${INFLUXDB_PASSWORD}
+      DOCKER_INFLUXDB_INIT_ORG: ${INFLUXDB_ORG:-olist}
+      DOCKER_INFLUXDB_INIT_BUCKET: ${INFLUXDB_BUCKET:-divisas}
+      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: ${INFLUXDB_TOKEN}
+    restart: unless-stopped
+
+volumes:
+  mongo_data:
+  influx_data:

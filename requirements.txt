@@ -1,0 +1,9 @@
+pandas
+pyarrow
+lxml
+pymongo
+redis
+influxdb-client
+requests
+python-dotenv
+jupyter
