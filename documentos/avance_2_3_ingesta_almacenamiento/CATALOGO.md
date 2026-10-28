@@ -43,6 +43,8 @@ Los conteos corresponden a la ejecución verificada del notebook.
 | `order_estimated_delivery_date` | TIMESTAMP | Fecha estimada de entrega |
 | `ingested_at` | TEXT (ISO 8601, UTC) | Linaje: momento de la ingesta |
 | `archivo_bronce` | TEXT | Linaje: archivo de bronce del que proviene la fila |
+| `id_lote` | TEXT (`YYYYMMDD_HHMMSS`) | Linaje: identificador del lote; coincide con el sufijo del nombre del archivo en bronce |
+| `fecha_carga` | TEXT (`YYYY-MM-DD HH:MM:SS`, hora local) | Linaje: fecha y hora del lote (la misma marca de `id_lote`) |
 
 ### 2. NoSQL Documental — MongoDB
 
@@ -127,7 +129,7 @@ Ejemplo: `clima:2018-01-20 → {"temp_max": 27.7, "precipitacion": 13.2}`
 
 | Flujo | Validación (calidad) | Transformación | Resultado verificado |
 |---|---|---|---|
-| 1 Pedidos | Descarta `order_id` nulo; descarta `order_id` duplicado (conserva el primero) | 5 columnas de fecha → `datetime` (`errors="coerce"`); agrega `ingested_at` y `archivo_bronce` | 0 nulos, 0 duplicados |
+| 1 Pedidos | Descarta `order_id` nulo; descarta `order_id` duplicado (conserva el primero) | 5 columnas de fecha → `datetime` (`errors="coerce"`); agrega `ingested_at`, `archivo_bronce`, `id_lote` y `fecha_carga` | 0 nulos, 0 duplicados |
 | 2 Reseñas | Por micro-lote: conserva solo `review_comment_message` no nulo y no vacío tras `strip()` | Deduplica por `(review_id, order_id)` dentro del lote y entre lotes; fechas → `datetime`; `NaN → None`; agrega `ingested_at` y `lote` | 58.274 descartadas sin comentario, 0 duplicadas |
 | 3 Geolocalización | Esquema: deben existir `geolocation_zip_code_prefix`, `geolocation_lat`, `geolocation_lng` (si falta alguna → error y no se actualiza el manifiesto). Rangos: lat ∈ [-90, 90], lng ∈ [-180, 180] (nulos también se descartan) | Escritura en Parquet de plata | 0 fuera de rango |
 | 4 Clima | Deben llegar exactamente las 31 fechas del 2018-01-01 al 2018-01-31; sin nulos en temperatura ni precipitación (si no, error) | JSON de la API → diccionario `{fecha: {temp_max, precipitacion}}` | 31 días, 0 nulos |
@@ -157,7 +159,7 @@ Ejemplo: `clima:2018-01-20 → {"temp_max": 27.7, "precipitacion": 13.2}`
 | 4 | API Open-Meteo Archive | `bronce/clima_historico_raw.json` | `plata/clima_kv.json` | Redis `clima:YYYY-MM-DD` |
 | 5 | API PTAX BCB (XML OData) | `bronce/cotacion_historica_raw_<ts>.xml` | `plata/divisas_usd_brl.parquet` | InfluxDB `divisas/usd_brl` |
 
-`<ts>` = marca de tiempo de la ejecución (`YYYYMMDD_HHMMSS`). En los flujos 1 y 2 cada fila guarda además su propio linaje (`archivo_bronce`, `ingested_at`, `lote`).
+`<ts>` = marca de tiempo de la ejecución (`YYYYMMDD_HHMMSS`). En los flujos 1 y 2 cada fila guarda además su propio linaje (`archivo_bronce`, `id_lote`, `fecha_carga`, `ingested_at`, `lote`).
 
 ---
 
