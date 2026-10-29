@@ -7,6 +7,7 @@
 | 1 | 5 fuentes de datos distintas | `1_mostrar_fuentes.ipynb` (requiere `py scripts/0_preparar_datos.py` una vez) |
 | 2 y 3 | 5 ingestas + 5 almacenamientos distintos | `2_3_ingesta_almacenamiento.ipynb` |
 | Gobernanza | Diccionario de datos, calidad, linaje, seguridad | `documentos/avance_2_3_ingesta_almacenamiento/CATALOGO.md` |
+| Presentación | 2 slides: ecosistema construido y consumo de los datos | `app/presentacion.py` (Streamlit) |
 
 ## Estructura del repositorio
 
@@ -18,6 +19,13 @@ Proyecto_BigData/
 ├── requirements.txt                     Dependencias de Python
 ├── docker-compose.yml                   MongoDB, Redis e InfluxDB
 ├── .env.example                         Plantilla de credenciales (copiar como .env)
+├── .streamlit/config.toml               Tema visual de la presentación
+├── app/                                 Presentación interactiva (Streamlit)
+│   ├── presentacion.py                  Punto de entrada y navegación entre slides
+│   ├── slide_ecosistema.py              Slide 01: ecosistema construido
+│   ├── slide_consumo.py                 Slide 02: consumo de los datos
+│   ├── datos.py                         Lectura de los 5 motores (con respaldo en capa plata)
+│   └── componentes.py                   Estilos, bloques visuales y formato de gráficos
 ├── data/                                Fuentes originales (CSV de Kaggle + JSON y Parquet generados)
 ├── scripts/
 │   └── 0_preparar_datos.py              Genera el JSON y el Parquet de data/ (una sola vez)
@@ -58,6 +66,28 @@ Requisitos: Python 3 (`py`) y Docker Desktop abierto.
    ```
 
 El notebook crea `datalake/` (landing, bronce, plata), `warehouse.db` y `auditoria_ingesta.log`. Ninguno se sube a git.
+
+## Presentación: ecosistema y consumo de los datos
+
+Dos slides interactivas en Streamlit que leen en vivo los 5 almacenamientos.
+
+- **01 · Ecosistema:** diagrama de arquitectura por capas (fuentes → ingesta → medallón → almacenamiento → consumo) con cifras en vivo, embudo de calidad (leídos → descartados → en destino) y el detalle de cada flujo: reglas, linaje y último registro de auditoría.
+- **02 · Consumo:** mapa de consumo (motores → capa de servicio → canales → usuarios) que distingue los canales disponibles hoy de los que se materializan en la próxima fase, más cinco vistas en vivo:
+  - **Dashboard gerencial:** filtros, indicadores, tendencia mensual, plazos, nota según puntualidad y exportación a Excel (SQLite + MongoDB).
+  - **Atención al cliente:** nota según atraso y buscador de comentarios (MongoDB).
+  - **Pedido integrado (API):** un pedido con su recorrido, reseña, clima y dólar del día de compra, y la respuesta JSON que entregaría un servicio (SQLite + MongoDB + Redis + InfluxDB).
+  - **Cobertura territorial:** mapa por estado (Data Lake).
+  - **Contexto exógeno:** pedidos, clima y dólar de enero 2018 por día (Redis + InfluxDB).
+  - Cierra con la hoja de materialización: hoy → capa oro → producto publicado.
+
+Requiere haber ejecutado antes el notebook de los Avances 2 y 3. Desde la raíz del repositorio:
+
+```powershell
+docker compose up -d
+py -m streamlit run app/presentacion.py
+```
+
+Se abre en `http://localhost:8501`. Con `?slide=2` se abre directo en la segunda slide. Si Docker está apagado, la app sigue funcionando: usa los archivos de la capa plata e indica qué motores no están en línea.
 
 ### Notas
 

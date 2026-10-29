@@ -1,0 +1,21 @@
+# Tema de la presentación (Streamlit). Paleta sobria: tinta, papel y un acento azul.
+[theme]
+base = "light"
+primaryColor = "#1D4E89"
+backgroundColor = "#FAFAF8"
+secondaryBackgroundColor = "#F1F0EC"
+textColor = "#16202A"
+borderColor = "#E3E1DC"
+showWidgetBorder = true
+baseRadius = "4px"
+buttonRadius = "4px"
+font = "IBM Plex Sans:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+codeFont = "IBM Plex Mono:https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap"
+headingFontWeights = [600, 600, 600, 600, 600, 600]
+chartCategoricalColors = ["#1D4E89", "#B5562B", "#8A949E", "#2F6B4F", "#C9A227"]
+
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false
