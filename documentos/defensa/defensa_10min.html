@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Defensa del Proyecto</title>
+<style>
+/* Tema claro de alto contraste: pensado para una sala con mucha luz */
+:root{
+  --bg:#ffffff; --card:#f2f5f9; --line:#cfd8e3;
+  --ink:#0b1b33; --mut:#36465c;
+  --teal:#0f766e; --teal-soft:#d6efec;
+  --amber:#b45309; --amber-soft:#fdebd3;
+  --red:#b91c1c; --red-soft:#fbe0e0;
+  --navy:#1e3a8a; --navy-soft:#dfe7fb;
+  --mono:Consolas,"Cascadia Mono","Courier New",monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;background:#e9edf2;overflow:hidden;font-family:"Segoe UI",Calibri,Arial,sans-serif;color:var(--ink)}
+#viewport{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+#stage{width:1920px;height:1080px;position:relative;transform-origin:center center;background:var(--bg);overflow:hidden;flex:none}
+.slide{position:absolute;inset:0;padding:150px 120px 130px;opacity:0;pointer-events:none;transition:opacity .4s ease}
+.slide.on{opacity:1;pointer-events:auto}
+
+/* Indicador de etapa (arriba de cada slide) */
+#phases{position:absolute;left:120px;right:120px;top:36px;display:flex;gap:10px;z-index:3;transition:opacity .3s}
+#phases div{flex:1;height:58px;border-radius:12px;background:var(--card);border:2px solid var(--line);display:flex;align-items:center;justify-content:center;gap:10px;font-size:24px;font-weight:800;color:#5b6b80}
+#phases div b{font-size:22px;width:34px;height:34px;border-radius:50%;background:var(--line);color:var(--ink);display:flex;align-items:center;justify-content:center}
+#phases div.done{background:var(--teal-soft);border-color:var(--teal-soft);color:var(--teal)}
+#phases div.done b{background:var(--teal);color:#fff}
+#phases div.now{background:var(--teal);border-color:var(--teal);color:#fff}
+#phases div.now b{background:#fff;color:var(--teal)}
+#phases.hide{opacity:0}
+
+.kicker{font-size:28px;letter-spacing:.12em;text-transform:uppercase;color:var(--teal);font-weight:800}
+h1{font-size:104px;line-height:1.02;font-weight:800;margin-top:18px;letter-spacing:-.01em}
+h2{font-size:64px;line-height:1.08;font-weight:800;margin-top:10px;max-width:1680px;letter-spacing:-.01em}
+.lead{font-size:38px;line-height:1.35;color:var(--mut);max-width:1550px;font-weight:500}
+.teal{color:var(--teal)}.amber{color:var(--amber)}.red{color:var(--red)}.navy{color:var(--navy)}.mut{color:var(--mut)}
+code,.mono{font-family:var(--mono);font-weight:700}
+
+.grid{display:grid;gap:28px}
+.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
+.card{background:var(--card);border:2px solid var(--line);border-radius:24px;padding:32px 38px}
+.card h3{font-size:40px;font-weight:800;margin-bottom:8px;line-height:1.1}
+.card p{font-size:32px;line-height:1.3;color:var(--mut);font-weight:500}
+.mid{font-size:84px;font-weight:800;line-height:1;margin-bottom:12px;letter-spacing:-.01em}
+.bar-top{border-top:12px solid var(--teal)}
+
+.foot{position:absolute;left:0;right:0;bottom:0;height:76px;display:flex;align-items:center;justify-content:space-between;padding:0 120px;border-top:2px solid var(--line);font-size:26px;color:var(--mut);font-weight:600}
+.foot b{color:var(--ink)}
+.src{position:absolute;left:120px;bottom:98px;font-size:26px;color:var(--mut)}
+.src code{font-size:25px}
+
+/* 1 Portada: hoja de ruta */
+#s1{padding-top:110px}
+#s1 h1{font-size:112px}
+.road{display:flex;align-items:flex-start;margin-top:84px;position:relative}
+.road::before{content:"";position:absolute;left:60px;right:60px;top:58px;height:8px;background:var(--teal-soft);border-radius:4px}
+.road div{flex:1;text-align:center;position:relative}
+.road b{display:flex;margin:0 auto 22px;width:124px;height:124px;border-radius:50%;background:var(--teal);color:#fff;font-size:56px;font-weight:800;align-items:center;justify-content:center;border:8px solid #fff}
+.road span{font-size:34px;font-weight:800}
+.road small{display:block;font-size:26px;color:var(--mut);font-weight:600;margin-top:4px}
+
+/* 2 Pregunta */
+#s2 .q{font-size:96px;font-weight:800;line-height:1.08;margin-top:40px;max-width:1600px}
+#s2 .q em{font-style:normal;color:var(--teal)}
+.hyp{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:64px}
+.hyp .card{border-left:12px solid var(--amber)}
+
+/* 3 Fuentes: origen → formato */
+.src-row{display:grid;grid-template-columns:420px 70px 1fr 260px;align-items:center;gap:18px;margin-top:18px}
+.src-row .o{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:16px 26px;font-size:32px;font-weight:700}
+.src-row .o small{display:block;font-size:24px;color:var(--mut);font-weight:600}
+.src-row .arr{font-size:54px;color:var(--amber);font-weight:800;text-align:center}
+.src-row .d{font-size:34px;font-weight:700}
+.src-row .f{justify-self:end;font-size:28px;font-weight:800;color:var(--navy);background:var(--navy-soft);border-radius:12px;padding:10px 20px}
+.src-row .f.conv{background:var(--amber-soft);color:var(--amber)}
+
+/* 4 Patrón de ingesta */
+.pipe{display:flex;gap:34px;margin-top:56px}
+.pipe div{flex:1;background:var(--teal-soft);border-radius:20px;padding:28px 12px;text-align:center;position:relative}
+.pipe div:not(:last-child)::after{content:"›";position:absolute;right:-28px;top:26%;font-size:52px;font-weight:800;color:var(--amber);z-index:2}
+.pipe b{display:block;font-size:24px;color:var(--teal);margin-bottom:8px}
+.pipe span{font-size:30px;font-weight:800;color:var(--ink);white-space:nowrap}
+.helpers{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;margin-top:48px}
+.helpers code{display:block;font-size:32px;color:var(--navy);margin-bottom:8px}
+
+/* 5 Cinco flujos */
+table{width:100%;border-collapse:separate;border-spacing:0 12px;margin-top:22px}
+th{font-size:24px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);text-align:left;padding:0 22px;font-weight:800}
+td{font-size:30px;padding:18px 22px;background:var(--card);font-weight:600;border-top:2px solid var(--line);border-bottom:2px solid var(--line);vertical-align:middle;line-height:1.25}
+td:first-child{border-left:2px solid var(--line);border-radius:16px 0 0 16px;font-weight:800;white-space:nowrap}
+td:last-child{border-right:2px solid var(--line);border-radius:0 16px 16px 0}
+td .n{display:inline-flex;width:44px;height:44px;border-radius:50%;background:var(--teal);color:#fff;align-items:center;justify-content:center;font-size:24px;margin-right:14px}
+td.mod{color:var(--teal);font-weight:800;white-space:nowrap}
+td.ok{color:var(--ink)}
+
+/* 6 Evidencia: embudo + segunda ejecución */
+.funnel{display:grid;gap:16px;margin-top:20px}
+.funnel .row{display:flex;align-items:center;gap:22px}
+.funnel .lab{width:250px;font-size:30px;font-weight:700}
+.funnel .bar{height:66px;border-radius:0 12px 12px 0;display:flex;align-items:center;padding-left:20px;font-size:32px;font-weight:800;color:#fff;white-space:nowrap}
+.rerun li{list-style:none;display:flex;justify-content:space-between;align-items:center;font-size:30px;font-weight:600;padding:16px 0;border-bottom:2px solid var(--line)}
+.rerun li b{font-size:32px;color:var(--teal);font-weight:800}
+
+/* 7 Medallón como árbol de carpetas */
+.tree{display:grid;grid-template-columns:repeat(4,1fr);gap:24px;margin-top:44px}
+.tree .card{padding:28px 28px;border-top:12px solid var(--c)}
+.tree h3{font-size:42px;display:flex;align-items:center;gap:14px}
+.tree h3 i{width:28px;height:28px;border-radius:50%;background:var(--c);display:inline-block}
+.tree .rule{font-size:28px;font-weight:700;color:var(--ink);margin:6px 0 18px}
+.tree code{display:block;font-size:27px;color:var(--navy);line-height:1.55}
+.tree code small{display:block;font-size:22px;color:var(--mut);font-family:var(--mono);font-weight:700;margin-bottom:4px}
+
+/* 8 Motores */
+.eng td{font-size:30px}
+.eng td code{font-size:27px;color:var(--navy)}
+.docker{margin-top:16px;display:flex;gap:18px}
+.docker span{font-size:28px;font-weight:800;background:var(--teal-soft);color:var(--teal);border-radius:12px;padding:12px 22px}
+
+/* 9 Proceso capa oro */
+.gold{display:grid;grid-template-columns:1.1fr 70px 1fr 70px 1fr 70px 1fr;align-items:stretch;margin-top:48px}
+.gold .card{padding:26px 26px}
+.gold .card h3{font-size:36px}
+.gold .card p{font-size:27px}
+.gold .arr{display:flex;align-items:center;justify-content:center;font-size:60px;color:var(--amber);font-weight:800}
+.gold ul li{list-style:none;font-size:27px;font-weight:600;color:var(--mut);padding:5px 0}
+.outs{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:34px}
+.outs .card{padding:22px 28px;border-left:12px solid var(--teal)}
+.outs code{font-size:26px;color:var(--navy);display:block;margin-bottom:4px}
+.outs p{font-size:28px}
+
+/* 10 Gráfico de deciles */
+.chart{position:relative;height:500px}
+.chart .bars{position:absolute;left:0;right:0;top:0;bottom:66px;display:flex;align-items:flex-end;gap:16px}
+.chart .b{flex:1;background:#9fb8b5;border-radius:6px 6px 0 0;position:relative}
+.chart .b.hot{background:var(--teal)}
+.chart .b span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);margin-bottom:10px;font-size:32px;font-weight:800;white-space:nowrap}
+.chart .x{position:absolute;left:0;right:0;bottom:0;height:56px;display:flex;gap:16px}
+.chart .x i{flex:1;text-align:center;font-style:normal;font-size:26px;color:var(--mut);font-weight:700;padding-top:10px}
+.chart .base{position:absolute;left:0;right:0;border-top:4px dashed var(--amber)}
+.chart .base em{position:absolute;left:0;top:-48px;font-style:normal;font-size:28px;font-weight:800;color:var(--amber);background:#fff;padding-right:12px}
+.chart .axis{position:absolute;left:0;right:0;bottom:66px;border-top:3px solid var(--ink)}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:#fff;font-size:26px;font-weight:700;padding:10px 18px;border-radius:12px;opacity:0;transition:opacity .15s;white-space:nowrap;z-index:4}
+.check li{list-style:none;font-size:30px;font-weight:600;padding:14px 0 14px 50px;position:relative;border-bottom:2px solid var(--line);line-height:1.25}
+.check li::before{content:"✓";position:absolute;left:0;color:var(--teal);font-weight:800}
+.check li.x::before{content:"✕";color:var(--red)}
+
+/* 11 Consumo: una consulta, cuatro motores */
+.hub{position:relative;height:560px;margin-top:20px}
+.hub .core{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:440px;background:var(--teal);color:#fff;border-radius:28px;padding:34px;text-align:center}
+.hub .core h3{font-size:40px;font-weight:800}
+.hub .core p{font-size:28px;font-weight:600;opacity:.95;margin-top:6px}
+.hub .card{position:absolute;width:520px;padding:24px 30px}
+.hub .card h3{font-size:34px;color:var(--navy)}
+.hub .card p{font-size:28px}
+.hub svg{position:absolute;inset:0}
+.views{display:flex;gap:14px;flex-wrap:wrap;margin-top:6px}
+.views span{font-size:26px;font-weight:700;background:var(--card);border:2px solid var(--line);border-radius:12px;padding:8px 18px}
+
+/* 12 Gobernanza */
+.pilar .mid{font-size:88px}
+.pilar h3{font-size:38px}
+.pilar p{font-size:28px}
+.json{display:flex;gap:14px;margin-top:34px;flex-wrap:wrap;align-items:center}
+.json span{font-family:var(--mono);font-size:26px;font-weight:700;color:var(--navy);background:var(--navy-soft);border-radius:10px;padding:8px 16px}
+.json b{font-size:28px;color:var(--mut);margin-right:6px}
+
+/* 13 Hallazgos */
+.find{display:flex;gap:34px;align-items:center;padding:24px 40px}
+.find .num{font-size:80px;font-weight:800;line-height:1;min-width:280px}
+.find h3{font-size:38px;margin-bottom:4px}
+.find p{font-size:29px}
+.chip{display:inline-block;font-size:24px;font-weight:800;border-radius:10px;padding:4px 14px;margin-bottom:10px;letter-spacing:.06em}
+.chip.cr{background:var(--red-soft);color:var(--red)}.chip.cn{background:var(--navy-soft);color:var(--navy)}
+
+/* 14 Aprendizajes */
+.learn{display:grid;grid-template-columns:1fr 1fr;gap:20px 40px;margin-top:34px}
+.learn .card{padding:22px 30px}
+.learn .card h3{font-size:32px;margin-bottom:6px}
+.learn .card p{font-size:28px}
+.learn .card h3 span{color:var(--amber)}
+
+/* 15 Cierre */
+#s15{display:flex;flex-direction:column;justify-content:center;padding-top:110px}
+#s15 h1{font-size:150px}
+.recap{display:flex;gap:16px;margin-top:56px;flex-wrap:wrap}
+.recap span{font-size:32px;font-weight:800;background:var(--teal-soft);color:var(--teal);border-radius:14px;padding:14px 26px}
+
+#hint{position:fixed;right:18px;bottom:90px;color:#4b5a70;font:16px "Segoe UI",sans-serif;z-index:5;transition:opacity .6s}
+</style>
+</head>
+<body>
+<div id="hint">← → avanzar · F pantalla completa</div>
+<div id="viewport"><div id="stage">
+<div id="phases">
+  <div><b>1</b>Fuentes</div><div><b>2</b>Ingesta</div><div><b>3</b>Almacenamiento</div>
+  <div><b>4</b>Procesamiento</div><div><b>5</b>Consumo</div><div><b>6</b>Gobernanza</div>
+</div>
+
+<!-- 1 PORTADA: hoja de ruta del trabajo -->
+<section class="slide on" id="s1" data-phase="0">
+  <div class="kicker">Defensa técnica · Proyecto Big Data Olist</div>
+  <h1>Cómo construimos<br>el ecosistema</h1>
+  <p class="lead" style="margin-top:26px">El recorrido completo del trabajo, de la fuente original al dato gobernado.</p>
+  <div class="road">
+    <div><b>1</b><span>Fuentes</span><small>5 formatos</small></div>
+    <div><b>2</b><span>Ingesta</span><small>5 modalidades</small></div>
+    <div><b>3</b><span>Almacenamiento</span><small>5 motores</small></div>
+    <div><b>4</b><span>Procesamiento</span><small>capa oro</small></div>
+    <div><b>5</b><span>Consumo</span><small>Streamlit</small></div>
+    <div><b>6</b><span>Gobernanza</span><small>4 pilares</small></div>
+  </div>
+</section>
+
+<!-- 2 PREGUNTA GUÍA -->
+<section class="slide" id="s2" data-phase="0">
+  <div class="kicker">Punto de partida</div>
+  <p class="q">¿Podemos ver un atraso <em>antes</em> de que el cliente reclame?</p>
+  <div class="hyp">
+    <div class="card"><h3>Operación</h3><p>Plazo prometido, demora en aprobar el pago, volumen de la semana.</p></div>
+    <div class="card"><h3>Contexto</h3><p>Clima y tipo de cambio del día de compra.</p></div>
+  </div>
+  <p class="src">Hipótesis de trabajo · 99.441 pedidos de Olist, Brasil, 2016-2018.</p>
+</section>
+
+<!-- 3 FASE 1: RECOPILACIÓN DE FUENTES -->
+<section class="slide" id="s3" data-phase="1">
+  <div class="kicker">Etapa 1 · Recopilación</div>
+  <h2>Tres orígenes, cinco formatos</h2>
+  <div style="margin-top:34px">
+    <div class="src-row"><div class="o">Kaggle · Olist<small>CSV original</small></div><div class="arr">→</div><div class="d">Pedidos</div><div class="f">CSV</div></div>
+    <div class="src-row"><div class="o">Kaggle · Olist<small>CSV convertido</small></div><div class="arr">→</div><div class="d">Reseñas</div><div class="f conv">JSON Lines</div></div>
+    <div class="src-row"><div class="o">Kaggle · Olist<small>CSV convertido</small></div><div class="arr">→</div><div class="d">Geolocalización</div><div class="f conv">Parquet</div></div>
+    <div class="src-row"><div class="o">Open-Meteo<small>API histórica</small></div><div class="arr">→</div><div class="d">Clima São Paulo · enero 2018</div><div class="f">API REST</div></div>
+    <div class="src-row"><div class="o">Banco Central do Brasil<small>PTAX · OData</small></div><div class="arr">→</div><div class="d">Dólar USD/BRL · enero 2018</div><div class="f">XML</div></div>
+  </div>
+  <p class="src"><code>scripts/0_preparar_datos.py</code> convierte dos CSV para trabajar con cinco paradigmas de datos distintos.</p>
+</section>
+
+<!-- 4 FASE 2: PATRÓN COMÚN DE INGESTA -->
+<section class="slide" id="s4" data-phase="2">
+  <div class="kicker">Etapa 2 · Ingesta</div>
+  <h2>Un mismo patrón para los cinco flujos</h2>
+  <div class="pipe">
+    <div><b>1</b><span>Conectar</span></div>
+    <div><b>2</b><span>Extraer</span></div>
+    <div><b>3</b><span>A bronce</span></div>
+    <div><b>4</b><span>Validar</span></div>
+    <div><b>5</b><span>Transformar</span></div>
+    <div><b>6</b><span>Cargar</span></div>
+    <div><b>7</b><span>Registrar</span></div>
+  </div>
+  <div class="helpers">
+    <div class="card"><code>get_con_reintentos()</code><p>3 intentos ante fallas de red</p></div>
+    <div class="card"><code>copiar_a_bronce()</code><p>original intacto y fechado</p></div>
+    <div class="card"><code>auditoria_ingesta.log</code><p>leídos, descartados y cargados</p></div>
+  </div>
+</section>
+
+<!-- 5 FASE 2: LOS CINCO FLUJOS -->
+<section class="slide" id="s5" data-phase="2">
+  <div class="kicker">Etapa 2 · Ingesta</div>
+  <h2>Cada flujo resuelve un problema distinto</h2>
+  <table>
+    <tr><th>Flujo</th><th>Modalidad</th><th>Mecanismo clave</th></tr>
+    <tr><td><span class="n">1</span>Pedidos</td><td class="mod">Por lotes</td><td class="ok">Carga completa · descarta <code>order_id</code> nulo o duplicado</td></tr>
+    <tr><td><span class="n">2</span>Reseñas</td><td class="mod">Micro-lotes</td><td class="ok">100 lotes de 1.000 · índice único (review_id, order_id)</td></tr>
+    <tr><td><span class="n">3</span>Geo</td><td class="mod">Por eventos</td><td class="ok">Detector compara la huella MD5 con un manifiesto</td></tr>
+    <tr><td><span class="n">4</span>Clima</td><td class="mod">API REST</td><td class="ok">Consulta bajo demanda · valida 31 días sin nulos</td></tr>
+    <tr><td><span class="n">5</span>Dólar</td><td class="mod">Incremental</td><td class="ok">Marca de agua: solo pide los días que faltan</td></tr>
+  </table>
+</section>
+
+<!-- 6 FASE 2: EVIDENCIA -->
+<section class="slide" id="s6" data-phase="2">
+  <div class="kicker">Etapa 2 · Evidencia</div>
+  <h2>Se puede repetir sin duplicar</h2>
+  <div class="grid" style="grid-template-columns:1.25fr 1fr;gap:70px;margin-top:40px">
+    <div>
+      <p style="font-size:32px;font-weight:800">Reseñas: lo que entra y lo que se descarta</p>
+      <div class="funnel">
+        <div class="row"><div class="lab">Recibidas</div><div class="bar" style="width:740px;background:var(--navy)">99.224</div></div>
+        <div class="row"><div class="lab">Descartadas</div><div class="bar" style="width:435px;background:var(--red)">58.274</div></div>
+        <div class="row"><div class="lab">En MongoDB</div><div class="bar" style="width:305px;background:var(--teal)">40.950</div></div>
+      </div>
+      <p style="font-size:28px;color:var(--mut);margin-top:18px">Motivo del descarte: reseña sin comentario.</p>
+    </div>
+    <div>
+      <p style="font-size:32px;font-weight:800">Segunda ejecución</p>
+      <ul class="rerun">
+        <li>Pedidos <b>mismos 99.441</b></li>
+        <li>Reseñas <b>mismos 40.950</b></li>
+        <li>Geolocalización <b>0 eventos</b></li>
+        <li>Dólar <b>no consulta la API</b></li>
+      </ul>
+    </div>
+  </div>
+  <p class="src">Fuente: <code>auditoria_ingesta.log</code></p>
+</section>
+
+<!-- 7 FASE 3: MEDALLÓN EN CARPETAS -->
+<section class="slide" id="s7" data-phase="3">
+  <div class="kicker">Etapa 3 · Almacenamiento</div>
+  <h2>El medallón existe en disco</h2>
+  <div class="tree">
+    <div class="card" style="--c:#64748b"><h3><i></i>Landing</h3><p class="rule">Aterrizaje (como S3)</p><code><small>datalake/landing/</small>geolocalizacion<br>.parquet</code></div>
+    <div class="card" style="--c:#a0522d"><h3><i></i>Bronce</h3><p class="rule">Original, nunca se edita</p><code><small>datalake/bronce/</small>olist_orders_<br>20261104_141953.csv<br>reseñas_….json</code></div>
+    <div class="card" style="--c:#7b8799"><h3><i></i>Plata</h3><p class="rule">Limpio y tipado</p><code><small>datalake/plata/ + DW</small>warehouse.db<br>clima_kv.json<br>divisas.parquet</code></div>
+    <div class="card" style="--c:#b8860b"><h3><i></i>Oro</h3><p class="rule">Listo para decidir</p><code><small>datalake/oro/</small>pedido_integrado<br>alertas<br>modelo.json</code></div>
+  </div>
+  <div class="card" style="margin-top:34px;border-left:12px solid var(--teal);padding:24px 36px"><p style="color:var(--ink);font-size:32px">El <b>id_lote</b> del warehouse coincide con el nombre del archivo en bronce: <b>20261104_141953</b>.</p></div>
+</section>
+
+<!-- 8 FASE 3: CINCO MOTORES -->
+<section class="slide" id="s8" data-phase="3">
+  <div class="kicker">Etapa 3 · Almacenamiento</div>
+  <h2>Cinco paradigmas, cada uno con su razón</h2>
+  <table class="eng">
+    <tr><th>Motor</th><th>Paradigma</th><th>Dónde queda</th><th>Por qué</th></tr>
+    <tr><td>SQLite</td><td>Relacional</td><td><code>pedidos_plata</code></td><td>Agregar y filtrar pedidos</td></tr>
+    <tr><td>MongoDB</td><td>Documental</td><td><code>ecommerce.reviews</code></td><td>Texto libre, esquema flexible</td></tr>
+    <tr><td>Data Lake</td><td>Columnar</td><td><code>plata/geo/*.parquet</code></td><td>1 millón de coordenadas</td></tr>
+    <tr><td>Redis</td><td>Clave-valor</td><td><code>clima:2018-01-15</code></td><td>Lectura instantánea por día</td></tr>
+    <tr><td>InfluxDB</td><td>Serie temporal</td><td><code>usd_brl</code></td><td>Cotización en el tiempo</td></tr>
+  </table>
+  <div class="docker"><span>Docker Compose: 3 contenedores</span><span>Con contraseña</span><span>Solo 127.0.0.1</span></div>
+</section>
+
+<!-- 9 FASE 4: PROCESO CAPA ORO -->
+<section class="slide" id="s9" data-phase="4">
+  <div class="kicker">Etapa 4 · Procesamiento</div>
+  <h2>De plata a oro con un solo script</h2>
+  <div class="gold">
+    <div class="card"><h3>Unir</h3><ul><li>Pedidos · SQLite</li><li>Reseñas · nota</li><li>Clima · Redis</li><li>Dólar · Influx</li></ul></div>
+    <div class="arr">›</div>
+    <div class="card"><h3>Calcular</h3><ul><li>Días de atraso</li><li>Plazo prometido</li><li>Horas a aprobar</li><li>Volumen semanal</li></ul></div>
+    <div class="arr">›</div>
+    <div class="card"><h3>Modelar</h3><ul><li>Gradient Boosting</li><li>5 variables</li><li>75 % entrena</li><li>25 % prueba</li></ul></div>
+    <div class="arr">›</div>
+    <div class="card"><h3>Alertar</h3><ul><li>Pedidos en curso</li><li>Fecha vencida</li><li>Severidad por días</li></ul></div>
+  </div>
+  <div class="outs">
+    <div class="card"><code>oro_pedido_integrado</code><p>99.441 pedidos</p></div>
+    <div class="card"><code>oro_alertas</code><p>1.729 en curso vencidos</p></div>
+    <div class="card"><code>oro_modelo.json</code><p>métricas del modelo</p></div>
+  </div>
+  <p class="src"><code>py scripts/construir_capa_oro.py</code></p>
+</section>
+
+<!-- 10 FASE 4: VALIDACIÓN DEL MODELO -->
+<section class="slide" id="s10" data-phase="4">
+  <div class="kicker">Etapa 4 · Validación</div>
+  <h2>El modelo ordena bien el riesgo</h2>
+  <div class="grid" style="grid-template-columns:1.35fr 1fr;gap:70px;margin-top:30px">
+    <div>
+      <p style="font-size:30px;font-weight:800;margin-bottom:58px">% de pedidos atrasados por decil de riesgo</p>
+      <div class="chart" id="chart">
+        <div class="bars" id="bars"></div>
+        <div class="axis"></div>
+        <div class="base" id="base"><em>Promedio 6,8 %</em></div>
+        <div class="x" id="xlab"></div>
+        <div class="tip" id="tip"></div>
+      </div>
+    </div>
+    <div>
+      <div class="mid teal" style="margin-top:20px">AUC 0,74</div>
+      <ul class="check" style="margin-top:20px">
+        <li>24.114 pedidos de prueba, no usados para entrenar</li>
+        <li>Decil 10: 3,4 veces el promedio</li>
+        <li class="x">Separando por fechas no aprende: los atrasos se concentran en nov 2017 y feb-mar 2018</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 11 FASE 5: CONSUMO -->
+<section class="slide" id="s11" data-phase="5">
+  <div class="kicker">Etapa 5 · Consumo</div>
+  <h2>Una consulta cruza cuatro motores</h2>
+  <div class="hub">
+    <svg viewBox="0 0 1680 560" preserveAspectRatio="none" aria-hidden="true">
+      <g stroke="#b45309" stroke-width="5" stroke-dasharray="12 10" fill="none">
+        <line x1="520" y1="110" x2="660" y2="230"/><line x1="1160" y1="110" x2="1020" y2="230"/>
+        <line x1="520" y1="450" x2="660" y2="330"/><line x1="1160" y1="450" x2="1020" y2="330"/>
+      </g>
+    </svg>
+    <div class="card" style="left:0;top:20px"><h3>SQLite</h3><p>Recorrido y fechas del pedido</p></div>
+    <div class="card" style="right:0;top:20px"><h3>MongoDB</h3><p>Reseña y comentario</p></div>
+    <div class="card" style="left:0;bottom:20px"><h3>Redis</h3><p>Clima del día de compra</p></div>
+    <div class="card" style="right:0;bottom:20px"><h3>InfluxDB</h3><p>Dólar del día de compra</p></div>
+    <div class="core"><h3>Pedido integrado</h3><p>Respuesta JSON, como una API</p></div>
+  </div>
+  <div class="views"><span>Dashboard + Excel</span><span>Comentarios</span><span>Mapa por estado</span><span>Clima y dólar</span><span>Alertas y riesgo</span><span style="background:var(--red);color:#fff;border-color:var(--red)">● Demo en Streamlit</span></div>
+</section>
+
+<!-- 12 FASE 6: GOBERNANZA -->
+<section class="slide" id="s12" data-phase="6">
+  <div class="kicker">Etapa 6 · Gobernanza</div>
+  <h2>Un notebook que audita los cinco motores</h2>
+  <div class="grid g4" style="margin-top:44px">
+    <div class="card pilar bar-top"><h3>Catálogo</h3><div class="mid teal">100 %</div><p>33 campos contrastados con el diccionario</p></div>
+    <div class="card pilar bar-top"><h3>Calidad</h3><div class="mid teal">98 %</div><p>48 de 49 controles, cada uno con umbral</p></div>
+    <div class="card pilar bar-top"><h3>Seguridad</h3><div class="mid teal" id="kpi-seg">12/15</div><p>Intenta entrar sin clave en cada motor</p></div>
+    <div class="card pilar bar-top"><h3>Control</h3><div class="mid teal">12/12</div><p>Historial, idempotencia y trazabilidad</p></div>
+  </div>
+  <div class="json"><b>5_gobernanza.ipynb →</b><span>catalogo.json</span><span>calidad.json</span><span>seguridad.json</span><span>control.json</span><span>resumen.json</span></div>
+</section>
+
+<!-- 13 HALLAZGOS -->
+<section class="slide" id="s13" data-phase="6">
+  <div class="kicker">Etapa 6 · Hallazgos</div>
+  <h2>Lo que la gobernanza encontró</h2>
+  <div class="grid" style="margin-top:36px;gap:22px">
+    <div class="card find"><div class="num red">1.359</div><div><span class="chip cr">ALERTA · CALIDAD</span><h3>Despacho antes de aprobar el pago</h3><p>1,37 % de los pedidos. Error del dataset original: se reporta, no se corrige a ciegas.</p></div></div>
+    <div class="card find"><div class="num red">2</div><div><span class="chip cr">ALERTA · PRIVACIDAD</span><h3>Teléfonos en comentarios</h3><p>Falta enmascararlos en el buscador.</p></div></div>
+    <div class="card find"><div class="num navy">2</div><div><span class="chip cn">BRECHA ACEPTADA</span><h3>Una sola cuenta admin y sin TLS</h3><p>Aceptable en local; obligatorio antes de desplegar en red.</p></div></div>
+  </div>
+</section>
+
+<!-- 14 APRENDIZAJES Y PRÓXIMOS PASOS -->
+<section class="slide" id="s14" data-phase="7">
+  <div class="kicker">Balance del proceso</div>
+  <h2>Problemas que resolvimos y lo que sigue</h2>
+  <div class="learn">
+    <div class="card"><h3><span>Problema</span> · review_id repetidos</h3><p>Índice único compuesto con order_id.</p></div>
+    <div class="card"><h3><span>Problema</span> · motores sin contraseña</h3><p>Credenciales en .env y puertos solo locales.</p></div>
+    <div class="card"><h3><span>Problema</span> · recargas duplicadas</h3><p>Manifiesto MD5 y marca de agua.</p></div>
+    <div class="card"><h3><span>Problema</span> · validación temporal falla</h3><p>Se declara como límite del modelo.</p></div>
+  </div>
+  <p style="font-size:30px;font-weight:800;color:var(--teal);margin-top:40px;letter-spacing:.08em">LO QUE SIGUE</p>
+  <div class="recap" style="margin-top:14px"><span>Clima y dólar de todo el periodo</span><span>Vendedor y distancia en el modelo</span><span>Capa oro como servicio</span><span>Roles y TLS</span></div>
+</section>
+
+<!-- 15 CIERRE -->
+<section class="slide" id="s15" data-phase="0">
+  <div class="kicker">Gracias</div>
+  <h1>¿Preguntas?</h1>
+  <div class="recap"><span>5 fuentes</span><span>5 ingestas</span><span>5 motores</span><span>Capa oro</span><span>6 vistas</span><span>4 pilares</span></div>
+  <p class="lead" style="margin-top:44px">Repositorio reproducible: <b style="color:var(--ink)">README</b> paso a paso.</p>
+</section>
+
+<div class="foot"><span><b>Nicholas Espinoza</b> · <b>Cristóbal Rojas</b> · Taller Big Data, USM</span><span id="num">1 / 15</span></div>
+</div></div>
+
+<script>
+const slides=[...document.querySelectorAll(".slide")];
+const phaseEls=[...document.querySelectorAll("#phases div")];
+let i=0;
+const stage=document.getElementById("stage");
+function fit(){const s=Math.min(innerWidth/1920,innerHeight/1080);stage.style.transform="scale("+s+")";}
+addEventListener("resize",fit);fit();
+function go(n){
+  i=Math.max(0,Math.min(slides.length-1,n));
+  slides.forEach((s,k)=>s.classList.toggle("on",k===i));
+  document.getElementById("num").textContent=(i+1)+" / "+slides.length;
+  /* data-phase: 0 = sin indicador, 1-6 = etapa actual, 7 = todas completas */
+  const p=+slides[i].dataset.phase;
+  document.getElementById("phases").classList.toggle("hide",p===0);
+  phaseEls.forEach((el,k)=>{el.classList.toggle("done",k+1<p);el.classList.toggle("now",k+1===p);});
+  history.replaceState(null,"","#"+(i+1));
+}
+addEventListener("keydown",e=>{
+  if(["ArrowRight","PageDown"," ","Enter"].includes(e.key)){e.preventDefault();go(i+1)}
+  else if(["ArrowLeft","PageUp","Backspace"].includes(e.key)){e.preventDefault();go(i-1)}
+  else if(e.key==="Home")go(0); else if(e.key==="End")go(slides.length-1);
+  else if(e.key==="f"||e.key==="F"){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}
+});
+addEventListener("click",e=>{ if(e.clientX<innerWidth*0.25) go(i-1); else go(i+1); });
+setTimeout(()=>{document.getElementById("hint").style.opacity=0},6000);
+
+/* Tasa de atraso por decil de riesgo (datalake/oro/oro_modelo.json) */
+const DECILES=[1.45,2.32,2.94,3.86,4.19,4.65,4.56,7.92,12.69,23.18], BASE=6.78, MAX=25;
+const bars=document.getElementById("bars"), xlab=document.getElementById("xlab"), tip=document.getElementById("tip"), chart=document.getElementById("chart");
+DECILES.forEach((v,k)=>{
+  const b=document.createElement("div");
+  b.className="b"+(k===9?" hot":"");
+  b.style.height=(v/MAX*100)+"%";
+  if(k===0||k===9) b.innerHTML="<span>"+v.toFixed(1).replace(".",",")+" %</span>";
+  b.addEventListener("mousemove",e=>{
+    const r=chart.getBoundingClientRect(), s=r.width/chart.offsetWidth;
+    tip.textContent="Decil "+(k+1)+": "+v.toFixed(1).replace(".",",")+" % atrasado";
+    tip.style.left=((e.clientX-r.left)/s+16)+"px"; tip.style.top=((e.clientY-r.top)/s-56)+"px"; tip.style.opacity=1;
+  });
+  b.addEventListener("mouseleave",()=>tip.style.opacity=0);
+  bars.appendChild(b);
+  const x=document.createElement("i"); x.textContent=k+1; xlab.appendChild(x);
+});
+document.getElementById("base").style.top=((chart.offsetHeight-66)*(1-BASE/MAX))+"px";
+
+const h=parseInt(location.hash.slice(1));go(h>0?h-1:0);
+</script>
+</body>
+</html>
