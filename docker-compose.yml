@@ -1,22 +1,31 @@
 # Infraestructura de almacenamiento del MVP Olist (Fase 3).
 # Las credenciales se leen desde el archivo .env (ver .env.example).
+# Seguridad: los puertos solo escuchan en 127.0.0.1 (no quedan expuestos a la red) y los
+# tres motores exigen credenciales. Las credenciales de MongoDB y Redis se aplican solo con
+# volúmenes vacíos: si cambian, ejecutar `docker compose down -v` y volver a levantar.
 services:
   # NoSQL Documental -> reseñas de clientes
   mongodb:
     image: mongo:7
     container_name: olist_mongodb
     ports:
-      - "27017:27017"
+      - "127.0.0.1:27017:27017"
     volumes:
       - mongo_data:/data/db
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD}
     restart: unless-stopped
 
-  # Clave-Valor -> clima diario
+  # Clave-Valor -> clima diario (con contraseña y persistencia en disco)
   redis:
     image: redis:7
     container_name: olist_redis
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}", "--appendonly", "yes"]
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis_data:/data
     restart: unless-stopped
 
   # Series Temporales -> cotización USD/BRL
@@ -24,7 +33,7 @@ services:
     image: influxdb:2.7
     container_name: olist_influxdb
     ports:
-      - "8086:8086"
+      - "127.0.0.1:8086:8086"
     volumes:
       - influx_data:/var/lib/influxdb2
     environment:
@@ -38,4 +47,5 @@ services:
 
 volumes:
   mongo_data:
+  redis_data:
   influx_data:

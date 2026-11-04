@@ -10,3 +10,4 @@ jupyter
 streamlit
 plotly
 openpyxl
+scikit-learn

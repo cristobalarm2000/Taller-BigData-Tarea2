@@ -32,6 +32,7 @@ load_dotenv(RAIZ / ".env")
 MONGO_URI = os.getenv("MONGO_URI", "mongodb://localhost:27017/")
 REDIS_HOST = os.getenv("REDIS_HOST", "localhost")
 REDIS_PORT = int(os.getenv("REDIS_PORT", "6379"))
+REDIS_PASSWORD = os.getenv("REDIS_PASSWORD")
 INFLUX_URL = os.getenv("INFLUXDB_URL", "http://localhost:8086")
 INFLUX_TOKEN = os.getenv("INFLUXDB_TOKEN", "")
 INFLUX_ORG = os.getenv("INFLUXDB_ORG", "olist")
@@ -94,7 +95,7 @@ def _redis():
     from redis.retry import Retry
 
     return redis.Redis(
-        host=REDIS_HOST, port=REDIS_PORT, decode_responses=True,
+        host=REDIS_HOST, port=REDIS_PORT, password=REDIS_PASSWORD, decode_responses=True,
         socket_connect_timeout=1.5, socket_timeout=1.5, retry=Retry(NoBackoff(), 0),
     )
 
@@ -371,3 +372,21 @@ def divisas():
         origen = "respaldo"
     df["fecha"] = df["momento"].dt.normalize()
     return df.sort_values("momento").reset_index(drop=True), origen
+
+
+# ----------------------------------------------------------------- gobernanza (JSON del notebook 5)
+@st.cache_data(ttl=30, show_spinner=False)
+def gobernanza(nombre):
+    """Resultado de un pilar (catalogo, calidad, seguridad, control, resumen); None si no se ha ejecutado el notebook 5."""
+    ruta = DATALAKE / "gobernanza" / f"{nombre}.json"
+    return json.loads(ruta.read_text(encoding="utf-8")) if ruta.exists() else None
+
+
+# ----------------------------------------------------------------- capa oro (Data Lake)
+@st.cache_data(ttl=60, show_spinner=False)
+def oro():
+    """(alertas, modelo) de la capa oro; (None, None) si aún no se ejecutó scripts/construir_capa_oro.py."""
+    alertas, modelo = DATALAKE / "oro" / "oro_alertas.parquet", DATALAKE / "oro" / "oro_modelo.json"
+    if not (alertas.exists() and modelo.exists()):
+        return None, None
+    return pd.read_parquet(alertas), json.loads(modelo.read_text(encoding="utf-8"))
