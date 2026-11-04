@@ -105,14 +105,15 @@ def _mapa(estado, vista):
         f'<text class="t2" x="{x_blo + 14}" y="{top + 44}">lectura directa sobre la capa plata</text>',
         f'<text class="t2" x="{x_blo + 14}" y="{top + 60}">SQL · find · GET · Flux · Parquet</text>',
         f'<text class="tz" x="{x_blo + 14}" y="{corte + 26}">CAPA ORO</text>',
-        f'<text class="t2" x="{x_blo + 14}" y="{corte + 44}">pedido integrado por order_id</text>',
-        f'<text class="t2" x="{x_blo + 14}" y="{corte + 60}">y fecha · próxima fase</text>',
+        f'<text class="t2" x="{x_blo + 14}" y="{corte + 44}">pedido integrado, alertas y</text>',
+        f'<text class="t2" x="{x_blo + 14}" y="{corte + 60}">riesgo de atraso · Parquet</text>',
     ]
     en_linea = sum(1 for e in estado.values() if e["origen"] == "motor")
     n_vivo = len(catalogo.CANALES_VIVOS)
     cabeceras = [
-        (x_mot, "MOTORES", f"{en_linea}/5 en línea"), (x_blo, "CAPA DE SERVICIO", "hoy y próxima fase"),
-        (x_can, "CANALES", f"{n_vivo} en vivo · {len(catalogo.CANALES) - n_vivo} en diseño"),
+        (x_mot, "MOTORES", f"{en_linea}/5 en línea"), (x_blo, "CAPA DE SERVICIO", "consulta en vivo y capa oro"),
+        (x_can, "CANALES", f"{n_vivo} en vivo" + (f" · {len(catalogo.CANALES) - n_vivo} en diseño"
+                                                  if n_vivo < len(catalogo.CANALES) else "")),
         (x_usu, "USUARIOS", f"{len(catalogo.USUARIOS)} perfiles"),
     ]
     cab = "".join(f'<text class="cab" x="{x}" y="14">{t}</text><text class="cab-n" x="{x}" y="28">{n}</text>'
@@ -561,6 +562,69 @@ def _vista_exogeno(df):
         </div>""")
 
 
+# ================================================================= vista 6: alertas y predicción (capa oro)
+def _vista_alertas():
+    _ficha("¿Qué pedidos en curso ya están fuera de plazo y qué tan probable es que un pedido llegue tarde?",
+           "Logística · Gerencia · Análisis", "Data Lake (capa oro, Parquet)", "Tras cada lote",
+           "pd.read_parquet('datalake/oro/oro_alertas.parquet')\n"
+           "  .query(\"severidad in ['crítica', 'alta']\")\n"
+           "  .sort_values('dias_vencido', ascending=False)", "python")
+    alertas, modelo = datos.oro()
+    if alertas is None:
+        ui.nota("La capa oro todavía no existe. Ejecute en la terminal: py scripts/construir_capa_oro.py")
+        return
+    grave = alertas[alertas["severidad"].isin(["crítica", "alta"])]
+    ui.franja_kpis([
+        {"lbl": "Pedidos en alerta", "val": ui.miles(len(alertas)), "alerta": True,
+         "src": "en curso con fecha prometida vencida"},
+        {"lbl": "Vencidos hace más de 7 días", "val": ui.miles(len(grave)), "alerta": True,
+         "src": f"corte {alertas['fecha_corte'].iloc[0]:%d.%m.%Y}"},
+        {"lbl": "Acierto del modelo", "val": ui.dec(modelo["auc"], 2), "unidad": "AUC",
+         "src": "1,0 perfecto · 0,5 azar"},
+        {"lbl": "Riesgo en el 10 % superior", "val": ui.pct(modelo["tasa_atraso_decil_mas_riesgoso"]), "unidad": "%",
+         "src": f"se atrasa, frente a {ui.pct(modelo['tasa_atraso_base'])} % en general"},
+    ])
+    izq, der = st.columns([1, 1.2], gap="large")
+    with izq:
+        ui.titulo_grafico("Alertas de atraso", "pedidos en curso con la fecha prometida vencida, por estado")
+        por_estado = alertas["order_status"].map(ESTADOS).value_counts().sort_values()
+        fig = go.Figure(go.Bar(y=por_estado.index, x=por_estado.values, orientation="h", marker_color=P["alerta"],
+                               text=[ui.miles(v) for v in por_estado.values], textposition="outside",
+                               textfont=dict(family=ui.FUENTE, size=13, color=P["tinta"]),
+                               hovertemplate="%{y}: %{x:,.0f} pedidos<extra></extra>"))
+        ui.estilo_figura(fig, alto=230, leyenda=False)
+        fig.update_xaxes(range=[0, por_estado.max() * 1.18])
+        fig.update_yaxes(gridcolor="rgba(0,0,0,0)")
+        ui.grafico(fig, key="g_alertas")
+        top = alertas.head(8).assign(
+            Pedido=lambda d: d["order_id"].str[:10] + "…", Estado=lambda d: d["order_status"].map(ESTADOS),
+            Prometida=lambda d: d["order_estimated_delivery_date"].dt.strftime("%d.%m.%Y"),
+            Vencido=lambda d: d["dias_vencido"].astype(int).astype(str) + " d")[["Pedido", "Estado", "Prometida", "Vencido"]]
+        st.dataframe(top, hide_index=True, width="stretch")
+        ui.nota("Los pedidos más vencidos son los que logística debería llamar primero. El corte es la última fecha "
+                "registrada en el dataset.")
+    with der:
+        ui.titulo_grafico("Predicción de atraso",
+                          "% de pedidos que de verdad llegó tarde, según el riesgo que estimó el modelo (10 grupos)")
+        tasas = [t * 100 for t in modelo["tasa_por_decil"]]
+        base = modelo["tasa_atraso_base"] * 100
+        fig = go.Figure(go.Bar(x=[f"{i}" for i in range(1, 11)], y=tasas,
+                               marker_color=[P["alerta"] if i == 9 else P["neutro"] for i in range(10)],
+                               text=[f"{t:.0f}%" for t in tasas], textposition="outside",
+                               textfont=dict(family=ui.FUENTE, size=12, color=P["tinta"]),
+                               hovertemplate="Grupo %{x}<br>%{y:.1f}% llegó tarde<extra></extra>"))
+        fig.add_hline(y=base, line=dict(color=P["acento"], width=1.5, dash="dot"),
+                      annotation_text=f"promedio {base:.1f}%", annotation_position="top left")
+        ui.estilo_figura(fig, alto=330, leyenda=False)
+        fig.update_xaxes(title="Grupo de riesgo (1 = menor · 10 = mayor)")
+        fig.update_yaxes(ticksuffix="%", range=[0, max(tasas) * 1.2])
+        ui.grafico(fig, key="g_riesgo")
+        ui.nota(f"El 10 % de pedidos que el modelo marca como más riesgosos llega tarde "
+                f"{ui.dec(modelo['mejora_decil_superior'])} veces más que el promedio. Variables: plazo prometido, "
+                "demora en aprobar el pago, día y hora de compra y volumen semanal. "
+                f"Limitación: {modelo['limitacion']}")
+
+
 # ================================================================= slide
 VISTAS_FN = {
     "Dashboard gerencial": lambda df, notas, origen: _vista_dashboard(df, notas, origen),
@@ -568,6 +632,7 @@ VISTAS_FN = {
     "Pedido integrado (API)": lambda df, notas, origen: _vista_pedido(df, notas),
     "Cobertura territorial": lambda df, notas, origen: _vista_territorio(),
     "Contexto exógeno": lambda df, notas, origen: _vista_exogeno(df),
+    "Alertas y predicción": lambda df, notas, origen: _vista_alertas(),
 }
 
 
@@ -575,15 +640,14 @@ def render():
     ui.encabezado_slide(
         "02", "Cómo se materializa el consumo",
         "Del almacenamiento al usuario: canales de consumo",
-        "Cada canal lleva los datos del ecosistema a un usuario distinto. Seis canales ya funcionan sobre los "
-        "motores en vivo; los demás se materializan con la capa oro en la siguiente fase.",
+        "Cada canal lleva los datos del ecosistema a un usuario distinto. Seis canales consultan los motores en "
+        "vivo y dos (alertas y predicción de atraso) leen la capa oro.",
     )
     estado = datos.estado_motores()
     nombres = list(catalogo.VISTAS)
     elegida = st.session_state.get("vista_sel") or nombres[0]
     st.markdown(_mapa(estado, elegida), unsafe_allow_html=True)  # st.html eliminaría el SVG
     st.html('<div class="ol-leyenda-arq"><span><i></i>disponible en esta demostración</span>'
-            '<span><i class="plan"></i>se materializa en la próxima fase</span>'
             '<span><i class="sel"></i>vista seleccionada</span></div>')
 
     vista = st.segmented_control("Seleccione un consumo para verlo en vivo", nombres, default=nombres[0],
@@ -597,10 +661,10 @@ def render():
       <div><div class="paso">01 · HOY</div><h4>Consumo directo sobre los motores</h4>
         <p>Cada canal consulta su motor en vivo sobre la capa plata: dashboard, Excel, buscador, mapa,
         consulta por fecha y un prototipo de API que reúne cuatro fuentes por pedido.</p></div>
-      <div class="futuro"><div class="paso">02 · PRÓXIMA FASE</div><h4>Capa oro: pedido integrado</h4>
-        <p>El procesamiento une pedidos, reseñas, clima y dólar por <code>order_id</code> y fecha en una tabla
-        del warehouse, recalculada tras cada lote. Sumar el dataset de clientes permitirá unir el territorio.</p></div>
-      <div class="futuro"><div class="paso">03 · PRODUCTO FINAL</div><h4>Consumo publicado</h4>
-        <p>Dashboard gerencial publicado sobre la capa oro, API de pedidos para el portal de clientes y el CRM,
-        alertas automáticas de atraso y un modelo que anticipa qué pedidos llegarán tarde.</p></div>
+      <div><div class="paso">02 · CAPA ORO</div><h4>Pedido integrado, alertas y riesgo</h4>
+        <p>Un script une pedidos, reseñas, clima y dólar por <code>order_id</code> y fecha, genera las alertas de
+        atraso y calcula con un modelo el riesgo de cada pedido. Guarda tres archivos en <code>datalake/oro</code>.</p></div>
+      <div class="futuro"><div class="paso">03 · PRÓXIMA FASE</div><h4>Consumo publicado</h4>
+        <p>Dashboard gerencial y API de pedidos publicados sobre la capa oro, para el portal de clientes y el CRM,
+        con alertas enviadas automáticamente y el modelo reentrenado con vendedor, transportista y distancia.</p></div>
     </div>""")

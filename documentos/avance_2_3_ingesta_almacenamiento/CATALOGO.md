@@ -165,7 +165,8 @@ Ejemplo: `clima:2018-01-20 → {"temp_max": 27.7, "precipitacion": 13.2}`
 
 ## (e) Control y seguridad
 
-- **Credenciales en `.env`:** usuario, contraseña y token de InfluxDB, y las URIs de MongoDB y Redis se leen con `python-dotenv`. `.env` está en `.gitignore`; el repositorio solo incluye `.env.example` sin secretos reales. `docker-compose.yml` lee las mismas variables.
+- **Credenciales en `.env`:** usuario, contraseña y token de InfluxDB, usuario y contraseña de MongoDB (dentro de `MONGO_URI`) y contraseña de Redis se leen con `python-dotenv`. `.env` está en `.gitignore`; el repositorio solo incluye `.env.example` sin secretos reales. `docker-compose.yml` lee las mismas variables, y `scripts/crear_env.py` genera un `.env` con credenciales aleatorias.
+- **Acceso a los motores:** los tres exigen credenciales (MongoDB con usuario y contraseña, Redis con `--requirepass`, InfluxDB con token) y sus puertos solo escuchan en `127.0.0.1`, de modo que no quedan expuestos a la red.
 - **Log de auditoría (`auditoria_ingesta.log`):** formato `fecha | nivel | flujo | mensaje`. Cada flujo registra inicio, filas leídas, filas descartadas con su motivo, filas cargadas, duración y errores con traza completa (`logging.exception`). Cada flujo va en `try/except`: un fallo (p. ej. Docker apagado) queda registrado y no detiene los demás.
 - **Idempotencia:** re-ejecutar el notebook deja los mismos conteos. Flujo 1 usa `if_exists="replace"`; flujo 2 vacía la colección antes de cargar y tiene un índice único `(review_id, order_id)`; flujo 4 usa `SET`, que sobrescribe la misma clave.
 - **Manifiesto (flujo 3):** `datalake/_manifiesto.json` guarda nombre, MD5, fecha de proceso y conteos de cada archivo ingerido. Un archivo con el mismo MD5 no se vuelve a procesar. El manifiesto solo se actualiza si la ingesta terminó bien.
@@ -173,3 +174,36 @@ Ejemplo: `clima:2018-01-20 → {"temp_max": 27.7, "precipitacion": 13.2}`
 - **Trazabilidad:** bronce guarda una copia cruda de cada archivo y de cada respuesta de API antes de cualquier transformación. Los archivos originales de `data/` nunca se mueven ni se modifican: la "subida" a `landing/` es una copia.
 - **Coherencia temporal:** Clima y Divisas usan una ventana fija (enero 2018), alineada con las transacciones de Olist, y nunca la fecha de hoy.
 - **Robustez de red:** `get_con_reintentos` hace hasta 3 intentos con espera creciente y `timeout=30`. MongoDB y Redis usan timeouts de conexión de 5 s para fallar rápido.
+
+---
+
+## (f) Clasificación, responsables y retención
+
+Metadatos de gestión de cada conjunto. Se publican de forma estructurada en `datalake/gobernanza/catalogo.json` (notebook `5_gobernanza.ipynb`), que además contrasta este diccionario con los campos que existen realmente en cada motor.
+
+| Conjunto | Responsable de negocio | Responsable técnico | Clasificación | Datos personales | Frecuencia | Retención (propuesta) |
+|---|---|---|---|---|---|---|
+| Pedidos (SQLite) | Logística | Ingeniería de datos | Interna | No directos (`customer_id` está seudonimizado) | Diaria, por lotes | Plata: histórico completo; bronce: 12 meses |
+| Reseñas (MongoDB) | Atención al cliente | Ingeniería de datos | Confidencial | Posibles: el comentario es texto libre | Continua, micro-lotes | 24 meses; comentarios enmascarados al consumirlos |
+| Geolocalización (Data Lake) | Logística y planificación | Ingeniería de datos | Pública | No (coordenadas por prefijo postal) | Por evento | Indefinida |
+| Clima (Redis) | Finanzas y análisis | Ingeniería de datos | Pública | No | Bajo demanda (API) | Reconstruible desde bronce |
+| Divisas (InfluxDB) | Finanzas y análisis | Ingeniería de datos | Pública | No | Diaria, incremental | Indefinida |
+
+---
+
+## (g) Política de seguridad y verificación de gobernanza
+
+El notebook `5_gobernanza.ipynb` comprueba de forma automática (sin guardar contraseñas ni datos personales, solo conteos) los cuatro pilares y deja el resultado en `datalake/gobernanza/*.json`:
+
+| Pilar | Qué verifica | Archivo |
+|---|---|---|
+| Catálogo | Campos reales de los 5 motores frente a este diccionario (campos sin documentar o documentados que ya no existen); responsables y clasificación | `catalogo.json` |
+| Calidad | Completitud, unicidad, validez, consistencia (entre capas y entre motores) y oportunidad, cada control con su umbral | `calidad.json` |
+| Seguridad | `.env` ignorado y no versionado, ningún secreto real en archivos versionados, contraseñas fuertes y distintas, puertos solo locales, cada motor rechaza al usuario anónimo, datos personales en comentarios | `seguridad.json` |
+| Control | Historial de ejecuciones desde el log, idempotencia, trazabilidad del warehouse hasta el archivo crudo (`id_lote` y MD5), errores y frescura | `control.json` |
+
+Hallazgos conocidos que el control reporta y no corrige (el dato original se conserva):
+
+- **Calidad:** 1.359 pedidos (1,37 %) tienen una entrega al transportista anterior a la aprobación del pago. Es una incoherencia del dataset de origen; supera el umbral de 1 % y queda como `ALERTA`.
+- **Datos personales:** 2 de 40.950 comentarios contienen un teléfono. Mitigación propuesta: enmascarar teléfonos y correos al mostrar comentarios en cualquier canal de consumo.
+- **Brechas aceptadas para el MVP (`INFO`):** una sola cuenta administradora para el pipeline y la presentación (mejora: usuario de solo lectura para el consumo) y sin cifrado TLS, porque el tráfico no sale del equipo (puertos en `127.0.0.1`). Ambas son obligatorias antes de un despliegue en red.

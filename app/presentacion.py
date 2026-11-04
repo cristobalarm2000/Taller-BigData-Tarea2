@@ -1,4 +1,4 @@
-"""Presentación del ecosistema Big Data de Olist (2 slides interactivas).
+"""Presentación del ecosistema Big Data de Olist (3 slides interactivas).
 
 Ejecutar desde la raíz del repositorio:
     py -m streamlit run app/presentacion.py
@@ -16,10 +16,12 @@ import componentes as ui  # noqa: E402  (después de set_page_config)
 import datos  # noqa: E402
 import slide_consumo  # noqa: E402
 import slide_ecosistema  # noqa: E402
+import slide_gobernanza  # noqa: E402
 
 SLIDES = [
     ("01  Ecosistema", slide_ecosistema.render),
     ("02  Consumo", slide_consumo.render),
+    ("03  Gobernanza", slide_gobernanza.render),
 ]
 NOMBRES = [s[0] for s in SLIDES]
 
@@ -32,7 +34,7 @@ ui.inyectar_estilos()
 # Permite abrir una slide directamente: http://localhost:8501/?slide=2
 if "nav" not in st.session_state:
     pedida = st.query_params.get("slide", "1")
-    st.session_state["nav"] = NOMBRES[int(pedida) - 1] if pedida in ("1", "2") else NOMBRES[0]
+    st.session_state["nav"] = NOMBRES[int(pedida) - 1] if pedida in ("1", "2", "3") else NOMBRES[0]
 
 marca, nav = st.columns([3, 1.1], vertical_alignment="center")
 with marca:
