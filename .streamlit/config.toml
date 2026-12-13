@@ -17,5 +17,9 @@ chartCategoricalColors = ["#1D4E89", "#B5562B", "#8A949E", "#2F6B4F", "#C9A227"]
 [client]
 toolbarMode = "minimal"
 
+[server]
+# Solo este equipo: sin esto, Streamlit queda visible para toda la red local
+address = "localhost"
+
 [browser]
 gatherUsageStats = false

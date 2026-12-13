@@ -1,223 +1,189 @@
-# Proyecto Big Data — Logística y E-commerce (Olist)
+# Ecosistema Big Data: logística de última milla (Olist)
 
-**Análisis de Eficiencia en Logística de Última Milla.** Se cruzan las transacciones de Olist (Brasil, 2016-2018) con variables exógenas (clima y macroeconomía).
+![Python](https://img.shields.io/badge/Python-3-3776AB?logo=python&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
+![Streamlit](https://img.shields.io/badge/Streamlit-app-FF4B4B?logo=streamlit&logoColor=white)
 
-| Avance | Contenido | Archivo |
-|---|---|---|
-| 1 | 5 fuentes de datos distintas | `1_mostrar_fuentes.ipynb` (requiere `py scripts/0_preparar_datos.py` una vez) |
-| 2 y 3 | 5 ingestas + 5 almacenamientos distintos | `2_3_ingesta_almacenamiento.ipynb` |
-| Gobernanza | Catálogo, calidad, seguridad y control: se miden y comprueban sobre los 5 motores | `5_gobernanza.ipynb` + `documentos/avance_2_3_ingesta_almacenamiento/CATALOGO.md` |
-| Presentación | 3 slides: ecosistema, consumo de los datos y gobernanza | `app/presentacion.py` (Streamlit) |
+Proyecto universitario que construye un ecosistema de datos completo para analizar **por qué se atrasan las entregas** de un e-commerce. Cruza las transacciones de [Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) (Brasil, 2016-2018) con variables externas de clima y tipo de cambio.
+
+Incluye 5 fuentes, 5 mecanismos de ingesta, 5 motores de almacenamiento, una capa oro con alertas y predicción, gobernanza verificada de forma automática y una aplicación de consumo en Streamlit.
+
+## Arquitectura
+
+```mermaid
+flowchart LR
+    subgraph F[Fuentes]
+        F1[Pedidos<br/>CSV]
+        F2[Reseñas<br/>JSON]
+        F3[Geolocalización<br/>Parquet]
+        F4[Clima<br/>API REST]
+        F5[Dólar<br/>XML]
+    end
+    subgraph A[Almacenamiento]
+        A1[(SQLite<br/>warehouse)]
+        A2[(MongoDB<br/>documentos)]
+        A3[(Data Lake<br/>Parquet)]
+        A4[(Redis<br/>clave-valor)]
+        A5[(InfluxDB<br/>series de tiempo)]
+    end
+    F1 -->|por lotes| A1
+    F2 -->|micro-lotes| A2
+    F3 -->|por eventos| A3
+    F4 -->|API| A4
+    F5 -->|incremental| A5
+    A --> O[Capa oro<br/>alertas y riesgo]
+    A --> S[Streamlit]
+    O --> S
+    A --> G[Gobernanza]
+    G --> S
+```
+
+| # | Fuente | Formato | Ingesta | Almacenamiento |
+|---|---|---|---|---|
+| 1 | Pedidos (Olist) | CSV | Por lotes | SQLite (Data Warehouse) |
+| 2 | Reseñas de clientes (Olist) | JSON | Micro-lotes (streaming simulado) | MongoDB (documental) |
+| 3 | Geolocalización (Olist) | Parquet | Basada en eventos | Data Lake local |
+| 4 | Clima de São Paulo ([Open-Meteo](https://open-meteo.com/)) | API REST | Bajo demanda | Redis (clave-valor) |
+| 5 | Dólar USD/BRL (Banco Central de Brasil, PTAX) | XML | Incremental | InfluxDB (series de tiempo) |
+
+El data lake sigue un esquema por capas: *landing → bronce → plata → oro*, con identificador de lote y huella MD5 para rastrear cada dato hasta su archivo de origen.
+
+## Inicio rápido
+
+**Requisitos:** Git, Python 3.12 o superior, Docker Desktop abierto y conexión a internet. Los datos de Olist ya vienen en `data/`; el clima y el dólar se descargan al ejecutar.
+
+Probado en Windows 11. Los comandos usan `py`; en Linux o macOS (no probado) reemplazar por `python3` y activar el entorno con `source .venv/bin/activate`.
+
+```bash
+# 1. Clonar
+git clone https://github.com/cristobalarm2000/Taller-BigData-Tarea2.git
+cd Taller-BigData-Tarea2
+
+# 2. Crear un entorno virtual e instalar dependencias (tarda unos minutos)
+py -m venv .venv
+.venv\Scripts\activate
+py -m pip install -r requirements.txt
+
+# 3. Crear credenciales aleatorias (.env)
+py scripts/crear_env.py
+
+# 4. Levantar MongoDB, Redis e InfluxDB
+docker compose up -d
+
+# 5. Ingesta y almacenamiento (ejecutar este comando DOS veces:
+#    la segunda demuestra que repetir la carga no duplica datos)
+py -m jupyter nbconvert --to notebook --execute --inplace 2_3_ingesta_almacenamiento.ipynb
+
+# 6. Capa oro (alertas y predicción)
+py scripts/construir_capa_oro.py
+
+# 7. Gobernanza
+py -m jupyter nbconvert --to notebook --execute --inplace 5_gobernanza.ipynb
+
+# 8. Aplicación
+py -m streamlit run app/presentacion.py
+```
+
+La aplicación queda en <http://localhost:8501>, visible solo desde el propio equipo.
+
+- Si se vuelve a ejecutar el paso 5, hay que repetir el 6 y el 7; si no, los controles de calidad avisan que la capa oro quedó desactualizada.
+- Los avisos de `nbconvert` sobre *Proactor event loop* y *TCP without encryption* son normales en Windows.
+
+ Los notebooks también se pueden ejecutar con *Run All* en VS Code o Jupyter, siempre desde la carpeta raíz.
+
+Los notebooks están guardados con sus salidas, así que se pueden revisar en GitHub sin ejecutar nada:
+
+| Notebook | Contenido |
+|---|---|
+| [1_mostrar_fuentes.ipynb](1_mostrar_fuentes.ipynb) | Las 5 fuentes de datos en su formato original |
+| [2_3_ingesta_almacenamiento.ipynb](2_3_ingesta_almacenamiento.ipynb) | Las 5 ingestas y los 5 almacenamientos, con validaciones y log de auditoría |
+| [5_gobernanza.ipynb](5_gobernanza.ipynb) | Catálogo, calidad, seguridad y control medidos sobre los datos reales |
+
+## La aplicación
+
+Tres vistas interactivas que leen los 5 motores, la capa oro y los resultados de gobernanza.
+
+| Vista | Qué muestra |
+|---|---|
+| **01 · Ecosistema** | Arquitectura por capas con cifras en vivo, embudo de calidad y detalle de cada flujo |
+| **02 · Consumo** | Dashboard gerencial con exportación a Excel, atención al cliente, pedido integrado (respuesta tipo API), mapa de cobertura, contexto de clima y dólar, y alertas y predicción |
+| **03 · Gobernanza** | Indicadores por pilar, ficha de cada conjunto de datos, controles filtrables y trazabilidad de un lote |
+
+Si Docker está apagado, la aplicación usa los archivos de la capa plata e indica qué motores no están en línea. Con `?slide=2` en la URL se abre directo en la segunda vista.
+
+## Resultados
+
+### Alertas y predicción de atraso
+
+- **1.729 pedidos** en curso con la fecha prometida vencida (al corte, la última fecha del dataset).
+- Un modelo `HistGradientBoostingClassifier` estima el riesgo de atraso con datos conocidos al comprar (plazo prometido, horas hasta aprobar el pago, día, hora y volumen semanal). **AUC 0,74**.
+- El 10 % de pedidos con mayor riesgo se atrasa un **23 %**, frente a un 6,8 % en general (3,4 veces más).
+
+### Gobernanza
+
+| Pilar | Resultado |
+|---|---|
+| Catálogo | 5 conjuntos y 33 campos, 100 % documentados ([ver catálogo](documentos/CATALOGO.md)) |
+| Calidad | 49 controles en 5 dimensiones, 48 correctos (98 %) |
+| Seguridad | 15 controles: 12 correctos, 2 brechas aceptadas y 1 alerta |
+| Control | 12 de 12 controles correctos (historial, idempotencia y trazabilidad) |
+
+Medidas de seguridad: los tres motores exigen contraseña o token, los puertos solo escuchan en `127.0.0.1` y las credenciales viven en un `.env` que no se sube al repositorio.
+
+## Limitaciones conocidas
+
+- **Modelo:** se validó dentro del mismo periodo. Al separar por fechas no aprende, porque los atrasos se concentran en eventos puntuales. Faltan validación temporal y variables de vendedor, transportista y distancia.
+- **Variables externas:** clima y dólar cubren solo enero de 2018, y el clima es de São Paulo.
+- **Calidad del dato:** 1,37 % de los pedidos registra la entrega al transportista antes de la aprobación del pago. Viene del dataset original y se reporta sin corregir.
+- **Datos personales:** 2 comentarios de reseñas contienen un teléfono y el buscador todavía no los enmascara.
+- **Seguridad:** hay una sola cuenta administradora y no se usa TLS. El proyecto está pensado para ejecutarse en un equipo local, no en una red.
+- **Operación:** las ingestas se ejecutan a mano; no hay un planificador.
 
 ## Estructura del repositorio
 
 ```
-Proyecto_BigData/
-├── 1_mostrar_fuentes.ipynb              Avance 1: 5 fuentes de datos
-├── 2_3_ingesta_almacenamiento.ipynb     Avances 2 y 3: 5 ingestas + 5 almacenamientos
-├── 5_gobernanza.ipynb                   Gobernanza: catálogo, calidad, seguridad y control
-├── README.md
-├── requirements.txt                     Dependencias de Python
-├── docker-compose.yml                   MongoDB, Redis e InfluxDB (con contraseña y solo en 127.0.0.1)
-├── .env.example                         Plantilla de credenciales (se convierte en .env con scripts/crear_env.py)
-├── .streamlit/config.toml               Tema visual de la presentación
-├── app/                                 Presentación interactiva (Streamlit)
-│   ├── presentacion.py                  Punto de entrada y navegación entre slides
-│   ├── slide_ecosistema.py              Slide 01: ecosistema construido
-│   ├── slide_consumo.py                 Slide 02: consumo de los datos
-│   ├── datos.py                         Lectura de los 5 motores (con respaldo en capa plata)
-│   └── componentes.py                   Estilos, bloques visuales y formato de gráficos
-├── data/                                Fuentes originales (CSV de Kaggle + JSON y Parquet generados)
+├── 1_mostrar_fuentes.ipynb          5 fuentes de datos
+├── 2_3_ingesta_almacenamiento.ipynb 5 ingestas y 5 almacenamientos
+├── 5_gobernanza.ipynb               Gobernanza
+├── app/                             Aplicación Streamlit
+├── data/                            Fuentes originales
 ├── scripts/
-│   ├── 0_preparar_datos.py              Genera el JSON y el Parquet de data/ (una sola vez)
-│   ├── construir_capa_oro.py            Construye la capa oro: pedido integrado, alertas y modelo de riesgo
-│   └── crear_env.py                     Crea el .env con credenciales aleatorias (una vez por PC)
-└── documentos/
-    ├── avance_1_fuentes/                Infografía, estrategia de las 5 fuentes y borrador inicial
-    ├── avance_2_3_ingesta_almacenamiento/
-    │   └── CATALOGO.md                  Catálogo de datos y gobernanza
-    ├── auditoria_requisitos.md          Auditoría del proyecto contra los requisitos
-    ├── guiones/                         Guion del pitch (2 min) y de la defensa (10 min)
-    ├── pitch/pitch_2min.html            Presentación del pitch (se abre en el navegador, F = pantalla completa)
-    └── planificacion/                   Estrategia del MVP para las fases siguientes
-
-Generados al ejecutar (no se suben a git):
-├── .env                                 Credenciales locales
-├── datalake/                            landing/, bronce/, plata/, oro/, gobernanza/ y _manifiesto.json
-├── warehouse.db                         Data Warehouse SQLite
-└── auditoria_ingesta.log                Log de auditoría
+│   ├── 0_preparar_datos.py          Regenera el JSON y el Parquet de data/ (opcional)
+│   ├── construir_capa_oro.py        Pedido integrado, alertas y modelo de riesgo
+│   └── crear_env.py                 Crea el .env con credenciales aleatorias
+├── documentos/
+│   ├── CATALOGO.md                  Catálogo de datos y gobernanza
+│   ├── infografia_fuentes.pdf       Infografía de las 5 fuentes
+│   └── presentaciones/              Pitch (2 min) y defensa (10 min) en HTML
+├── docker-compose.yml               MongoDB, Redis e InfluxDB
+├── requirements.txt
+└── .env.example                     Plantilla de credenciales
 ```
 
-Los notebooks quedan en la raíz a propósito: usan rutas relativas como `data/...`, así que deben ejecutarse desde la carpeta raíz del proyecto.
+Las presentaciones HTML se ven descargándolas y abriéndolas en el navegador (tecla `F` para pantalla completa en el pitch).
 
-## Cómo ejecutar los Avances 2 y 3
+Al ejecutar el proyecto se generan `datalake/`, `warehouse.db`, `auditoria_ingesta.log` y `.env`, que no se versionan.
 
-Requisitos: Python 3 (`py`) y Docker Desktop abierto.
+## Solución de problemas
 
-1. **Credenciales:** crear el `.env` con contraseñas y token aleatorios (no sobrescribe uno existente).
-   ```powershell
-   py scripts/crear_env.py
-   ```
-   También se puede copiar `.env.example` como `.env` y reemplazar a mano los valores `cambiar_...` (solo letras y números).
-2. **Levantar los motores** (MongoDB, Redis e InfluxDB):
-   ```powershell
-   docker compose up -d
-   ```
-3. **Instalar dependencias:**
-   ```powershell
-   py -m pip install -r requirements.txt
-   ```
-4. **Ejecutar el notebook** `2_3_ingesta_almacenamiento.ipynb` completo (en VS Code / Jupyter: "Run All"), o desde la terminal:
-   ```powershell
-   py -m jupyter nbconvert --to notebook --execute --inplace 2_3_ingesta_almacenamiento.ipynb
-   ```
-
-El notebook crea `datalake/` (landing, bronce, plata), `warehouse.db` y `auditoria_ingesta.log`. Ninguno se sube a git.
-
-## Gobernanza: catálogo, calidad, seguridad y control
-
-Con los motores arriba, el notebook de ingesta ya ejecutado y la capa oro construida (`py scripts/construir_capa_oro.py`), ejecutar `5_gobernanza.ipynb` ("Run All"), o desde la terminal:
-
-```powershell
-py -m jupyter nbconvert --to notebook --execute --inplace 5_gobernanza.ipynb
-```
-
-Mide y comprueba los cuatro pilares sobre los datos reales y deja el resultado en `datalake/gobernanza/` (`catalogo.json`, `calidad.json`, `seguridad.json`, `control.json` y `resumen.json`):
-
-- **Catálogo:** inventario de los 5 motores contrastado con el diccionario de `CATALOGO.md`, con responsables, clasificación, frecuencia y retención.
-- **Calidad:** completitud, unicidad, validez, consistencia y oportunidad, cada control con su umbral.
-- **Seguridad:** secretos fuera de git, contraseñas, puertos solo locales, cada motor rechaza al usuario anónimo y búsqueda de datos personales en comentarios.
-- **Control:** historial de ejecuciones desde el log, idempotencia, trazabilidad del warehouse hasta el archivo crudo (`id_lote`, MD5) y errores.
-
-### Cómo leer los resultados de gobernanza
-
-Cada control sale con un estado:
-
-| Estado | Significa |
+| Problema | Solución |
 |---|---|
-| `OK` | cumple su umbral |
-| `ALERTA` | no cumple: es un hallazgo que hay que revisar |
-| `INFO` | brecha conocida y aceptada para este MVP |
+| `authentication failed` o `NOAUTH` | El `.env` no coincide con los contenedores: `docker compose down -v`, `docker compose up -d` y repetir el paso 5 |
+| Puerto ocupado (27017, 6379, 8086 u 8501) | Cerrar el programa que lo usa, o cambiar el puerto en `docker-compose.yml` y en `.env` |
+| `container name "/olist_..." is already in use` | Hay contenedores de otra copia del proyecto: detenerlos y eliminarlos con `docker rm -f olist_mongodb olist_redis olist_influxdb` (los volúmenes de datos se conservan) |
+| PowerShell no permite activar `.venv` | Ejecutar antes `Set-ExecutionPolicy -Scope Process RemoteSigned` |
+| Motores sin conexión | Abrir Docker Desktop y ejecutar `docker compose up -d` |
+| Empezar de cero | `docker compose down -v`, borrar `datalake/`, `warehouse.db` y `auditoria_ingesta.log`, y repetir desde el paso 4 |
 
-Resultado de la última ejecución:
+Para apagar: `Ctrl+C` en la terminal de Streamlit y `docker compose stop` (conserva los datos).
 
-| Pilar | Archivo | Resultado |
-|---|---|---|
-| Catálogo | `catalogo.json` | 5 conjuntos, 33 campos, 100 % documentados |
-| Calidad | `calidad.json` | 49 controles (incluye la capa oro), 48 OK, puntaje 98 % |
-| Seguridad | `seguridad.json` | 15 controles: 12 OK, 2 INFO, 1 ALERTA |
-| Control | `control.json` | 8 ejecuciones sin errores, 12 de 12 controles OK |
+## Datos y créditos
 
-Hallazgos reales, que se reportan y no se corrigen:
+- [Brazilian E-Commerce Public Dataset by Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce), publicado en Kaggle bajo licencia [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+- Clima: [Open-Meteo](https://open-meteo.com/).
+- Tipo de cambio: [Banco Central do Brasil, PTAX](https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/aplicacao).
 
-- **1.359 pedidos (1,37 %)** tienen la entrega al transportista anterior a la aprobación del pago. Es una incoherencia del dataset original y supera el umbral de 1 %.
-- **2 comentarios de reseñas contienen un teléfono.** Falta enmascararlos en el buscador de comentarios de la presentación.
-- **Brechas aceptadas (INFO):** una sola cuenta administradora y sin cifrado TLS. Ambas son necesarias antes de desplegar en una red.
+## Autores
 
-### Seguridad endurecida: qué cambió y por qué
-
-Antes, cualquier equipo de la misma red podía conectarse a MongoDB y Redis sin contraseña. Ahora:
-
-- MongoDB, Redis e InfluxDB exigen contraseña o token.
-- Los puertos se publican solo en `127.0.0.1`, es decir, únicamente desde el propio equipo.
-- Redis guarda su contenido en disco y no pierde el clima al reiniciar.
-- Las contraseñas viven en `.env`, que no se sube a git. Cada PC genera el suyo con `py scripts/crear_env.py`.
-
-El uso diario no cambia. Las contraseñas solo se aplican cuando el volumen de Docker está vacío; por eso, si se cambian, hay que ejecutar `docker compose down -v`, volver a levantar y repetir el notebook 2_3.
-
-## Instalar en otro PC (paso a paso)
-
-El repositorio ya incluye `data/`, así que no hay que descargar nada más. Requisitos: Git, Python 3 (en Windows, `py`) y Docker Desktop.
-
-1. **Clonar** el repositorio y abrir una terminal en su carpeta:
-   ```powershell
-   git clone <URL-del-repositorio>
-   cd Taller-BigData-Tarea2
-   ```
-2. **Abrir Docker Desktop** y esperar a que diga "running".
-3. **Crear las credenciales** (aleatorias, solo para este PC):
-   ```powershell
-   py scripts/crear_env.py
-   ```
-4. **Instalar las dependencias:**
-   ```powershell
-   py -m pip install -r requirements.txt
-   ```
-5. **Levantar los motores:**
-   ```powershell
-   docker compose up -d
-   docker ps
-   ```
-   Deben verse `olist_mongodb`, `olist_redis` y `olist_influxdb` en estado `Up`.
-6. **Ejecutar en este orden** (Run All en VS Code o con `nbconvert --execute --inplace`):
-   1. `2_3_ingesta_almacenamiento.ipynb` (carga los 5 motores)
-   2. `py scripts/construir_capa_oro.py` (capa oro: alertas y predicción)
-   3. `5_gobernanza.ipynb` (verifica la gobernanza, incluida la capa oro)
-7. **Abrir la presentación:**
-   ```powershell
-   py -m streamlit run app/presentacion.py
-   ```
-   Se abre en `http://localhost:8501`.
-
-Para apagar: `Ctrl+C` en la terminal de Streamlit y `docker compose stop` (conserva los datos). Para volver a empezar: `docker compose down -v`, borrar `datalake/`, `warehouse.db` y `auditoria_ingesta.log`, y repetir desde el paso 5.
-
-Si algo falla:
-
-- **Docker apagado:** los notebooks registran el error en el log y la presentación usa los archivos de respaldo; abrir Docker Desktop y repetir el paso 5.
-- **"authentication failed" o "NOAUTH":** el `.env` no coincide con los contenedores. Ejecutar `docker compose down -v` y `docker compose up -d` para que se creen con las credenciales actuales, y volver a ejecutar el notebook 2_3.
-- **Puerto ocupado (27017, 6379, 8086 u 8501):** cerrar el programa que lo usa, o cambiar el puerto en `docker-compose.yml` y en el `.env`.
-- **Falta una librería:** repetir el paso 4.
-
-## Capa oro: alertas y predicción de atraso
-
-Con el notebook de ingesta ya ejecutado, un solo comando construye la capa oro a partir de la capa plata:
-
-```powershell
-py scripts/construir_capa_oro.py
-```
-
-Escribe en `datalake/oro/`:
-
-| Archivo | Contenido |
-|---|---|
-| `oro_pedido_integrado.parquet` | Un pedido por fila: fechas, días de atraso, plazo prometido, nota de la reseña, clima y dólar del día de compra (solo enero 2018, que es lo que cubren esas fuentes) y riesgo de atraso. |
-| `oro_alertas.parquet` | Pedidos en curso con la fecha prometida vencida al corte (la última fecha del dataset), con su severidad. |
-| `oro_modelo.json` | Métricas del modelo de riesgo de atraso. |
-
-**Modelo:** `HistGradientBoostingClassifier` (scikit-learn) con cinco variables conocidas al comprar: plazo prometido, horas hasta aprobar el pago, día de la semana, hora y volumen de pedidos de la semana. Se entrena con el 75 % de los pedidos entregados y se evalúa con el 25 % restante.
-
-Resultado: AUC 0,74. El 10 % de pedidos con mayor riesgo se atrasa 23 %, frente a 6,8 % en general (3,4 veces más). Hay 1.729 pedidos en curso con la fecha vencida.
-
-**Limitación declarada:** se validó dentro del mismo periodo. Al separar por fechas el modelo no aprende, porque los atrasos se concentran en eventos puntuales (noviembre 2017, febrero y marzo 2018). Para producción falta validación temporal y variables de vendedor, transportista y distancia.
-
-La slide 02 de Streamlit muestra estos resultados en la vista **Alertas y predicción**.
-
-## Presentación: ecosistema y consumo de los datos
-
-Tres slides interactivas en Streamlit que leen en vivo los 5 almacenamientos, la capa oro y los resultados de gobernanza.
-
-- **01 · Ecosistema:** diagrama de arquitectura por capas (fuentes → ingesta → medallón → almacenamiento → consumo) con cifras en vivo, embudo de calidad (leídos → descartados → en destino) y el detalle de cada flujo: reglas, linaje y último registro de auditoría.
-- **02 · Consumo:** mapa de consumo (motores → capa de servicio → canales → usuarios) con ocho canales en vivo, más seis vistas en vivo:
-  - **Dashboard gerencial:** filtros, indicadores, tendencia mensual, plazos, nota según puntualidad y exportación a Excel (SQLite + MongoDB).
-  - **Atención al cliente:** nota según atraso y buscador de comentarios (MongoDB).
-  - **Pedido integrado (API):** un pedido con su recorrido, reseña, clima y dólar del día de compra, y la respuesta JSON que entregaría un servicio (SQLite + MongoDB + Redis + InfluxDB).
-  - **Cobertura territorial:** mapa por estado (Data Lake).
-  - **Contexto exógeno:** pedidos, clima y dólar de enero 2018 por día (Redis + InfluxDB).
-  - **Alertas y predicción (capa oro):** pedidos en curso con la fecha prometida vencida y riesgo de atraso estimado por un modelo (Data Lake, `datalake/oro`).
-  - Cierra con la hoja de materialización: hoy → capa oro → consumo publicado (próxima fase).
-- **03 · Gobernanza:** lee los resultados de `5_gobernanza.ipynb` (`datalake/gobernanza/*.json`) con cuatro indicadores arriba y un selector de pilar. **Catálogo:** elegir un conjunto y ver su ficha y diccionario de campos (con filtro de campos sin documentar). **Calidad:** gráfico por dimensión y tabla de los 49 controles filtrable por dimensión y por estado. **Seguridad:** controles filtrables y búsqueda de datos personales. **Control:** elegir una ejecución para ver sus flujos, los controles y la trazabilidad de un lote hasta el archivo en bronce.
-
-Requiere haber ejecutado antes el notebook de los Avances 2 y 3. Desde la raíz del repositorio:
-
-```powershell
-docker compose up -d
-py -m streamlit run app/presentacion.py
-```
-
-Se abre en `http://localhost:8501`. Con `?slide=2` se abre directo en la segunda slide. Si Docker está apagado, la app sigue funcionando: usa los archivos de la capa plata e indica qué motores no están en línea.
-
-### Notas
-
-- Si se cambia el token de InfluxDB o las credenciales de MongoDB o Redis en `.env` después de haber levantado los contenedores por primera vez, hay que recrear los volúmenes: `docker compose down -v` y luego `docker compose up -d`. La configuración inicial (usuarios, token y `DOCKER_INFLUXDB_INIT_MODE=setup`) solo se aplica con el volumen vacío. Después hay que volver a ejecutar el notebook 2_3.
-- Se puede ejecutar el notebook varias veces. La segunda vez, los flujos 3 (eventos) y 5 (incremental) informan que no hay datos nuevos, y los flujos 1, 2 y 4 quedan con los mismos conteos.
-- Para empezar desde cero: `docker compose down -v`, borrar `datalake/`, `warehouse.db` y `auditoria_ingesta.log`, y volver a ejecutar.
+- Cristóbal Rojas ([@cristobalarm2000](https://github.com/cristobalarm2000))
+- Nicholas Espinoza

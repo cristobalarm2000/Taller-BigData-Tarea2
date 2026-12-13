@@ -6,6 +6,7 @@ datalake/
 auditoria_ingesta.log
 # Python / Jupyter
 __pycache__/
+.venv/
 .ipynb_checkpoints/
 
 # Configuración personal del editor

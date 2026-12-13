@@ -36,7 +36,7 @@ if "nav" not in st.session_state:
     pedida = st.query_params.get("slide", "1")
     st.session_state["nav"] = NOMBRES[int(pedida) - 1] if pedida in ("1", "2", "3") else NOMBRES[0]
 
-marca, nav = st.columns([3, 1.1], vertical_alignment="center")
+marca, nav = st.columns([2, 1.2], vertical_alignment="center")
 with marca:
     ui.barra_superior(datos.estado_motores())
 with nav:

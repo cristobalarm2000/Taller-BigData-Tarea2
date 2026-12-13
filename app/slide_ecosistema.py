@@ -173,14 +173,16 @@ def _arquitectura(estado, sel):
     # Bloque final: canales de consumo
     consumo = [f'<rect class="bloque" x="{x_con}" y="{top}" width="{w_con}" height="{alto}"/>',
                f'<text class="tz" x="{x_con + 16}" y="{top + 26}">EN VIVO</text>']
-    for i, canal in enumerate(catalogo.CANALES_VIVOS):
-        consumo.append(f'<text class="t1" x="{x_con + 16}" y="{top + 54 + i * 25}">{escape(canal)}</text>')
     n_plan = len(catalogo.CANALES) - len(catalogo.CANALES_VIVOS)
-    consumo += [
-        f'<line x1="{x_con}" y1="{top + 206}" x2="{x_con + w_con}" y2="{top + 206}" stroke="#E3E1DC"/>',
-        f'<text class="t2" x="{x_con + 16}" y="{top + 228}">+ {n_plan} canales en diseño</text>',
-        f'<text class="t2" x="{x_con + 16}" y="{top + 246}">detalle en la slide 02</text>',
-    ]
+    paso = 25 if n_plan else 28  # sin pie de "en diseño" la lista usa todo el alto del bloque
+    for i, canal in enumerate(catalogo.CANALES_VIVOS):
+        consumo.append(f'<text class="t1" x="{x_con + 16}" y="{top + 54 + i * paso}">{escape(canal)}</text>')
+    if n_plan:
+        consumo += [
+            f'<line x1="{x_con}" y1="{top + 206}" x2="{x_con + w_con}" y2="{top + 206}" stroke="#E3E1DC"/>',
+            f'<text class="t2" x="{x_con + 16}" y="{top + 228}">+ {n_plan} canales en diseño</text>',
+            f'<text class="t2" x="{x_con + 16}" y="{top + 246}">detalle en la slide 02</text>',
+        ]
 
     en_linea = sum(1 for e in estado.values() if e["origen"] == "motor")
     cabeceras = [
